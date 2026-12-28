@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>موتر</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lalezar&family=Tajawal:wght@400;700;800&display=swap">
+<style>
+:root{--bg:#e9ebe6;--card:#fff;--fg:#17201c;--mute:#5d6a63;--line:#cdd3cb;--accent:#0d6b47;--on:#fff;--gold:#f2b705}
+@media (prefers-color-scheme:dark){:root{--bg:#121715;--card:#1c2320;--fg:#eef1ec;--mute:#9aa8a0;--line:#333d38;--accent:#3fbf87;--on:#08140e;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 Tajawal,Tahoma,sans-serif;padding:0 16px}
+main{max-width:860px;margin:auto;padding-block:16px 90px}
+h1{font:400 42px/1 Lalezar,Tajawal,sans-serif;margin:0}h2{font-size:18px;margin:20px 0 8px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.bank{background:var(--gold);color:#17201c;border-radius:12px;padding:4px 16px;font-weight:800;text-align:center}
+.bank small{display:block;font-size:12px}
+.count{color:var(--mute);font-size:14px;margin:8px 0}
+nav{display:flex;gap:4px;margin:12px 0;overflow-x:auto}
+button,input,select{font:700 15px Tajawal,Tahoma,sans-serif;border-radius:10px;padding:10px 12px}
+button{background:var(--accent);color:var(--on);border:2px solid var(--accent);cursor:pointer}
+button.alt{background:none;color:var(--fg);border-color:var(--line)}
+nav button{flex:1 0 auto}
+button:disabled{opacity:.5}
+input,select{background:var(--card);color:var(--fg);border:2px solid var(--line);width:100%;min-width:0}
+label{font-size:14px;color:var(--mute);display:grid;gap:4px}
+form{display:grid;gap:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:12px}
+.card{background:var(--card);border:3px solid var(--line);border-radius:14px;padding:12px;display:grid;gap:8px;align-content:start;min-width:0}
+.bronze{border-color:#b0713a}.silver{border-color:#aab4bd}.gold{border-color:#e0a800}.diamond{border-color:#4cc9f0;box-shadow:0 0 14px #4cc9f088}
+.badge{justify-self:start;border-radius:99px;padding:0 10px;font-size:13px;font-weight:800;color:#111;background:#ddd}
+.badge.bronze{background:linear-gradient(120deg,#8a4f22,#e4a56b)}.badge.silver{background:linear-gradient(120deg,#9aa4ad,#f4f7fa)}
+.badge.gold{background:linear-gradient(120deg,#c98f00,#ffe58a)}.badge.diamond{background:linear-gradient(120deg,#4cc9f0,#e8fbff,#b8a9ff)}
+.photo{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:8px;background:var(--line)}
+.nophoto{display:grid;place-items:center;font-size:48px}
+/* لوحة: الأرقام يسار والحروف يمين، العربي فوق والإنجليزي تحت */
+.plate{direction:ltr;display:flex;background:#fff;color:#0b0b0b;border:4px solid #111;border-radius:10px;overflow:hidden;width:100%;max-width:300px;justify-self:center;font-family:Arial,Helvetica,Tahoma,sans-serif;font-weight:700}
+.cell{flex:1;display:grid;grid-template-rows:1fr 1fr;text-align:center;min-width:0}
+.cell+.cell{border-left:3px solid #111}
+.cell span{font-size:26px;line-height:1.8;white-space:nowrap;letter-spacing:1px}
+.cell span+span{border-top:2px solid #111}
+.ksa{width:30px;border-left:3px solid #111;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;line-height:1.3}
+.price{font-weight:800;color:var(--accent);font-size:18px}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}
+.note{color:var(--mute);text-align:center;padding:24px 0}
+#msg{position:fixed;left:16px;right:16px;bottom:16px;margin:auto;max-width:420px;background:var(--fg);color:var(--bg);padding:12px;border-radius:12px;text-align:center}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<div class="top"><h1>موتر</h1><div class="bank" id="bank" hidden><small>بنكك (كاربويت)</small><span id="bal"></span></div></div>
+<p class="count" id="count"></p>
+<form id="auth" class="card" hidden>
+  <label>اسمك في اللعبة (للحساب الجديد فقط)<input id="uname" maxlength="20" autocomplete="nickname"></label>
+  <label>الإيميل<input id="email" type="email" required autocomplete="email"></label>
+  <label>كلمة السر<input id="pass" type="password" required minlength="8" autocomplete="current-password"></label>
+  <div class="row"><button name="in">دخول</button><button name="up" class="alt">حساب جديد</button></div>
+</form>
+<nav id="nav"></nav>
+<section id="view"></section>
+</main>
+<div id="msg" role="status" hidden></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+/* حط بيانات مشروعك هنا (Supabase > Project Settings > API). المفتاح هو anon العام فقط */
+const SUPABASE_URL = 'https://mqfdaaeockeyugpqedvw.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_Cf72ohOKS-tpd0A3tkVb4Q_YhwnHy9P';
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const fmt=n=>Number(n||0).toLocaleString('en');
+const FIN={normal:'عادي',bronze:'برونزي',silver:'فضي',gold:'ذهبي',diamond:'ألماسي'};
+const LAT={'ا':'A','ب':'B','ح':'J','د':'D','ر':'R','س':'S','ص':'X','ط':'T','ع':'E','ق':'G','ك':'K','ل':'L','م':'Z','ن':'N','ه':'H','و':'U','ى':'V'};
+let sb,uid,me,D={},names={},tab='market',timer;
+const say=s=>{$('msg').textContent=s;$('msg').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('msg').hidden=true,3000)};
+
+function plate(i){
+  const ar=[...i.letters], arD=[...i.digits].map(d=>'٠١٢٣٤٥٦٧٨٩'[d]).join('');
+  const en=ar.map(c=>LAT[c]).reverse().join(' '); // كل حرف إنجليزي تحت حرفه العربي
+  return `<div class="plate" aria-label="لوحة ${esc(i.name)}"><div class="cell"><span>${arD}</span><span>${esc(i.digits)}</span></div><div class="cell"><span dir="rtl">${esc(ar.join(' '))}</span><span>${en}</span></div><div class="ksa"><b>K</b><b>S</b><b>A</b></div></div>`;
+}
+const card=(i,extra)=>`<article class="card ${esc(i.finish)}">${i.kind==='plate'?plate(i):i.photo_url?`<img class="photo" src="${esc(i.photo_url)}" alt="${esc(i.name)}">`:'<div class="photo nophoto">🚗</div>'}<b>${esc(i.name)}</b>${i.finish!=='normal'?`<span class="badge ${esc(i.finish)}">${FIN[i.finish]}</span>`:''}${extra}</article>`;
+const grid=(l,empty)=>l.length?`<div class="grid">${l.join('')}</div>`:`<p class="note">${empty}</p>`;
+const num=(name,label,val='')=>`<label>${label}<input name="${name}" type="number" min="0" required value="${esc(val)}"></label>`;
+const text=(name,label,val='',req='required')=>`<label>${label}<input name="${name}" maxlength="40" ${req} value="${esc(val)}"></label>`;
+const finSel=v=>`<label>الشكل<select name="finish">${Object.entries(FIN).map(([k,n])=>`<option value="${k}" ${k===v?'selected':''}>${n}</option>`).join('')}</select></label>`;
+const actSel=v=>`<label>الحالة<select name="active"><option value="1">شغالة</option><option value="" ${v===false?'selected':''}>موقفة</option></select></label>`;
+const btn=(act,id,label,cls='',extra='')=>`<button type="button" class="${cls}" data-act="${act}" data-id="${esc(id)}" ${extra}>${label}</button>`;
+const form=(f,id,inner,label)=>`<form class="card" data-form="${f}" data-id="${esc(id)}">${inner}<button>${label}</button></form>`;
+
+async function load(){
+  const q=async p=>{const {data,error}=await p;if(error)throw error;return data};
+  await q(sb.rpc('settle_auctions'));
+  const [stats,prof,items,auctions,tasks,claims,bots,players,ledger,settings]=await Promise.all([
+    q(sb.rpc('ping')),q(sb.from('profiles').select('*')),q(sb.from('items').select('*').order('id',{ascending:false})),
+    q(sb.from('auctions').select('*').eq('done',false).order('ends_at')),q(sb.from('tasks').select('*').order('id')),
+    q(sb.from('task_claims').select('*')),q(sb.from('bots').select('*').order('id')),q(sb.from('players').select('*')),
+    q(sb.from('ledger').select('*').eq('user_id',uid).order('id',{ascending:false}).limit(15)),q(sb.from('settings').select('*'))]);
+  me=prof.find(p=>p.id===uid);
+  names=Object.fromEntries(players.map(p=>[p.id,p.username]));
+  D={stats,prof,items,auctions,tasks,claims,bots,ledger,settings:settings[0]};
+}
+
+/* لا نعيد الرسم وأنت تكتب */
+let dirty=false,last='';
+const taps={};
+function render(force){
+  if(!me)return;
+  if(!force&&(dirty||document.activeElement?.matches('#view input,#view select')))return refreshTop();
+  dirty=false;refreshTop();
+  const tabs=[['market','السوق'],['auction','المزاد'],['garage','كراجي'],['tasks','المهام'],['bank','البنك']];
+  if(me.is_admin)tabs.push(['admin','الإدارة']);
+  $('nav').innerHTML=tabs.map(([k,n])=>`<button data-tab="${k}" class="${tab===k?'':'alt'}">${n}</button>`).join('')+'<button class="alt" data-tab="out">خروج</button>';
+  const busy=new Set(D.auctions.map(a=>a.item_id)), item=id=>D.items.find(i=>i.id===id);
+  let h='';
+  if(tab==='market'){
+    h=grid(D.items.filter(i=>!busy.has(i.id)&&i.owner!==uid&&(!i.owner||i.ask)).map(i=>{const p=i.owner?i.ask:i.value;
+      return card(i,`<span>${i.owner?'البائع: '+esc(names[i.owner]):'من الوكالة'}</span><span class="price">${fmt(p)} كاربويت</span>${btn('buy',i.id,'اشترِ','',`data-price="${p}"`)}`)}),'السوق فاضي حالياً.');
+  }else if(tab==='auction'){
+    h=grid(D.auctions.map(a=>{const i=item(a.item_id);if(!i)return'';const low=a.bid?a.bid+Math.max(50,Math.floor(a.bid/20)):a.start_price;
+      return card(i,`<span>${a.seller?'البائع: '+esc(names[a.seller]):'مزاد الإدارة'}</span><span class="price">${a.bid?fmt(a.bid)+' من '+esc(names[a.bidder])+(a.bidder===uid?' (أنت)':''):'يبدأ من '+fmt(a.start_price)}</span><span data-end="${esc(a.ends_at)}"></span>`+(a.seller===uid?'':`<form data-form="bid" data-id="${a.id}">${num('amount','مزايدتك',low)}<button>زايد</button></form>`))}),'ما فيه مزادات الآن.');
+  }else if(tab==='garage'){
+    h=grid(D.items.filter(i=>i.owner===uid).map(i=>{
+      if(busy.has(i.id))return card(i,'<span>في المزاد الآن</span>');
+      return card(i,`<span>قيمتها ${fmt(i.value)}${i.ask?' · معروضة بـ '+fmt(i.ask):''}</span>
+      <form data-form="ask" data-id="${i.id}">${num('price','سعر البيع للاعبين',i.ask||i.value)}<button>اعرضها في السوق</button></form>
+      ${i.ask?btn('unask',i.id,'اسحبها من السوق','alt'):''}
+      <form data-form="auction" data-id="${i.id}">${num('start','بداية المزاد',i.value)}${num('minutes','المدة بالدقايق',10)}<button class="alt">حطها بالمزاد</button></form>
+      ${btn('offers',i.id,'بيع للبوت')}<div class="row" id="offers${i.id}"></div>`)}),'كراجك فاضي.');
+  }else if(tab==='tasks'){
+    h=grid(D.tasks.filter(t=>t.active).map(t=>{const c=D.claims.find(c=>c.task_id===t.id);const ready=c?Date.parse(c.last_at)+t.cooldown_min*6e4:0;
+      return `<article class="card"><b>${esc(t.title)}</b><span>${esc(t.descr)}</span><span class="price">+${fmt(t.reward)}</span>${btn('task',t.id,t.taps?`اضغط ${t.taps} مرة`:'استلم','',`data-ready="${ready}" data-taps="${t.taps}"`)}</article>`}),'ما فيه مهام الحين.');
+  }else if(tab==='bank'){
+    h=`<div class="card"><span>رقم حسابك</span><b dir="ltr">MTR-${esc(uid.slice(0,8).toUpperCase())}</b><span class="price">${fmt(me.balance)} كاربويت</span></div><h2>آخر العمليات</h2>`+
+      grid(D.ledger.map(l=>`<article class="card"><b dir="ltr">${l.amount>0?'+':''}${fmt(l.amount)}</b><span>${esc(l.reason)}</span></article>`),'ما فيه عمليات.');
+  }else if(me.is_admin){
+    h=`<h2>إضافة سيارة</h2>${form('car',0,text('name','الاسم')+'<label>صورة السيارة<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>'+finSel('normal')+num('value','السعر')+'<label>تنزل في<select name="to"><option value="">السوق</option><option value="1">المزاد</option></select></label>'+num('minutes','مدة المزاد بالدقايق',10),'نزّل السيارة')}
+    <h2>إضافة لوحة</h2>${form('plate',0,text('letters','الحروف (مثل: ا ب ح)')+text('digits','الأرقام (1 إلى 4)')+finSel('normal')+num('value','السعر')+'<label>تنزل في<select name="to"><option value="">السوق</option><option value="1">المزاد</option></select></label>'+num('minutes','مدة المزاد بالدقايق',10),'نزّل اللوحة')}
+    <h2>السيارات واللوحات</h2>`+grid(D.items.map(i=>card(i,`<span>${i.owner?'يملكها '+esc(names[i.owner]):'في الوكالة'}</span>`+
+      form('edit',i.id,num('value','السعر',i.value)+finSel(i.finish),'حفظ')+(!i.owner&&!busy.has(i.id)?btn('delItem',i.id,'احذف','alt'):''))),'ما أضفت شي.')+
+    `<h2>المهام</h2>`+grid([...D.tasks,{}].map(t=>form('task',t.id||0,`<b>${t.id?'تعديل مهمة':'مهمة جديدة'}</b>`+text('title','العنوان',t.title)+text('descr','الوصف',t.descr,'')+num('reward','المكافأة',t.reward)+num('cooldown','تتكرر كل (دقيقة)',t.cooldown_min??60)+num('taps','عدد الضغطات (0 = بدون)',t.taps??0)+actSel(t.active),'حفظ')+(t.id?btn('delTask',t.id,'احذف المهمة','alt'):'')).map(x=>`<div>${x}</div>`),'')+
+    `<h2>البوتات</h2>`+grid([...D.bots,{}].map(b=>`<div>${form('bot',b.id||0,text('name','اسم البوت',b.name)+num('min','أقل عرض % من القيمة',b.min_pct??80)+num('max','أعلى عرض %',b.max_pct??110)+actSel(b.active),'حفظ')}${b.id?btn('delBot',b.id,'احذف البوت','alt'):''}</div>`),'')+
+    `<h2>اللاعبين</h2>`+grid(D.prof.map(p=>`<article class="card"><b>${esc(p.username)}${p.is_admin?' (المسؤول)':''}</b><span>${fmt(p.balance)} كاربويت${p.banned?' · موقوف':''}</span><form data-form="money" data-id="${p.id}"><label>أضف أو اخصم (بالسالب)<input name="amount" type="number" required></label><button>نفّذ</button></form>${p.is_admin?'':btn('ban',p.id,p.banned?'فك الإيقاف':'أوقف اللاعب','alt',`data-v="${p.banned?'':1}"`)}</article>`),'')+
+    `<h2>إعدادات</h2>`+form('start',0,num('amount','رصيد اللاعب الجديد',D.settings.start_balance),'حفظ');
+  }
+  if(force||h!==last){$('view').innerHTML=h;last=h}
+  tick();
+}
+function refreshTop(){
+  $('bank').hidden=false;$('bal').textContent=fmt(me.balance);
+  $('count').textContent=`اللاعبين المتصلين الآن: ${fmt(D.stats.online)} · المسجلين: ${fmt(D.stats.total)}`;
+}
+function tick(){
+  const left=ms=>{const s=Math.ceil(ms/1000);return s>=3600?Math.ceil(s/3600)+' ساعة':Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+  document.querySelectorAll('[data-end]').forEach(e=>{const ms=Date.parse(e.dataset.end)-Date.now();e.textContent=ms>0?'ينتهي بعد '+left(ms):'انتهى'});
+  document.querySelectorAll('[data-ready]').forEach(b=>{const ms=+b.dataset.ready-Date.now();b.disabled=ms>0;
+    b.textContent=ms>0?'بعد '+left(ms):+b.dataset.taps?`اضغط ${taps[b.dataset.id]||0}/${b.dataset.taps}`:'استلم'});
+}
+
+let working=false;
+async function refresh(force){try{await load();render(force)}catch(e){say(e.message)}}
+async function rpc(fn,args,ok='تم'){
+  const {data,error}=await sb.rpc(fn,args);
+  if(error){say(error.message);return {ok:false}}
+  if(ok)say(ok);return {ok:true,data};
+}
+async function run(job){if(working)return;working=true;try{await job()}catch(e){say(e.message)}working=false}
+
+document.addEventListener('input',e=>{if(e.target.closest('#view'))dirty=true});
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.tab==='out')return sb.auth.signOut().then(()=>location.reload());
+  if(d.tab){tab=d.tab;return render(true)}
+  if(!d.act)return;const id=d.act==='ban'?d.id:+d.id;
+  if(d.act==='task'&&+d.taps){taps[id]=(taps[id]||0)+1;if(taps[id]<+d.taps)return tick();taps[id]=0}
+  if((d.act.startsWith('del'))&&!b.dataset.sure){b.dataset.sure=1;dirty=true;b.textContent='اضغط مرة ثانية للتأكيد';return}
+  run(async()=>{
+    if(d.act==='offers'){const r=await rpc('bot_offers',{p_item:id},'');if(!r.ok)return;dirty=true;
+      $('offers'+id).innerHTML=r.data.length?r.data.map(o=>btn('deal',id,`${esc(o.name)}: ${fmt(o.price)}`,'alt',`data-bot="${o.bot_id}" data-price="${o.price}"`)).join(''):'ما فيه بوتات الآن';return}
+    const A={buy:['buy',{p_item:id,p_price:+d.price}],unask:['set_ask',{p_item:id,p_price:null}],deal:['sell_bot',{p_item:id,p_bot:+d.bot,p_price:+d.price}],
+      task:['claim_task',{p_task:id}],delItem:['admin_delete_item',{p_item:id}],delTask:['admin_delete_task',{p_id:id}],delBot:['admin_delete_bot',{p_id:id}],ban:['admin_ban',{p_user:id,p_banned:!!d.v}]}[d.act];
+    await rpc(...A);await refresh(true);
+  });
+});
+
+document.addEventListener('submit',e=>{
+  e.preventDefault();const f=e.target;
+  if(f.id==='auth')return run(async()=>{
+    const email=$('email').value.trim(),password=$('pass').value,up=e.submitter?.name==='up';
+    if(up&&!$('uname').value.trim())return say('اكتب اسمك في اللعبة');
+    const {data,error}=up?await sb.auth.signUp({email,password,options:{data:{username:$('uname').value.trim()}}}):await sb.auth.signInWithPassword({email,password});
+    if(error)return say(error.message);
+    if(!data.session)return say('افتح إيميلك وأكد الحساب');
+    await start(data.session);
+  });
+  const v=Object.fromEntries(new FormData(f)),kind=f.dataset.form,raw=f.dataset.id;
+  const id=kind==='money'?raw:+raw;
+  run(async()=>{
+    let r;
+    if(kind==='car'||kind==='plate'){
+      let url=null;
+      if(v.photo?.size){
+        const path=crypto.randomUUID()+'.'+v.photo.type.split('/')[1];
+        const up=await sb.storage.from('cars').upload(path,v.photo);if(up.error)return say(up.error.message);
+        url=sb.storage.from('cars').getPublicUrl(path).data.publicUrl;
+      }
+      const letters=(v.letters||'').replace(/[\s\u200cـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ي/g,'ى');
+      const digits=(v.digits||'').trim().replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+      r=await rpc('admin_add_item',{p_kind:kind,p_name:(v.name||'').trim(),p_photo:url,p_finish:v.finish,p_letters:letters,p_digits:digits,p_value:+v.value},'نزلت');
+      if(r.ok&&v.to)r=await rpc('start_auction',{p_item:r.data,p_start:+v.value,p_minutes:+v.minutes},'بدأ المزاد');
+    }else{
+      const A={bid:()=>['place_bid',{p_auction:id,p_amount:+v.amount}],ask:()=>['set_ask',{p_item:id,p_price:+v.price}],
+        auction:()=>['start_auction',{p_item:id,p_start:+v.start,p_minutes:+v.minutes}],edit:()=>['admin_edit_item',{p_item:id,p_value:+v.value,p_finish:v.finish}],
+        task:()=>['admin_save_task',{p_id:id||null,p_title:v.title,p_descr:v.descr,p_reward:+v.reward,p_cooldown:+v.cooldown,p_taps:+v.taps,p_active:!!v.active}],
+        bot:()=>['admin_save_bot',{p_id:id||null,p_name:v.name,p_min:+v.min,p_max:+v.max,p_active:!!v.active}],
+        money:()=>['admin_money',{p_user:id,p_amount:+v.amount}],start:()=>['admin_start_balance',{p_amount:+v.amount}]}[kind];
+      r=await rpc(...A());
+    }
+    if(r.ok){document.activeElement.blur();await refresh(true)}
+  });
+});
+
+async function start(session){
+  uid=session.user.id;$('auth').hidden=true;await refresh(true);
+  setInterval(()=>{if(!working)refresh()},5000);setInterval(tick,1000);
+}
+(async()=>{
+  if(SUPABASE_URL.startsWith('PUT_')){$('view').innerHTML='<p class="note">اللعبة تحتاج ربط: حط رابط مشروع Supabase والمفتاح داخل الملف.</p>';return}
+  if(!window.supabase){$('view').innerHTML='<p class="note">ما تحمّلت الصفحة، حدّثها.</p>';return}
+  sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+  const {data}=await sb.auth.getSession();
+  if(data.session)await start(data.session);else $('auth').hidden=false;
+})();
+</script>
+</body>
+</html>
